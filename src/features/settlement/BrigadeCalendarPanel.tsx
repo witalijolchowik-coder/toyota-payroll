@@ -24,6 +24,7 @@ import {
   type BrigadeScheduleDay,
 } from '../../utils/schedule/brigadeSchedule';
 import { saveBrigadeScheduleDays } from '../../services/brigadeScheduleService';
+import { useTranslations } from '../../hooks/useTranslations';
 
 export function BrigadeCalendarPanel({
   monthId,
@@ -42,6 +43,7 @@ export function BrigadeCalendarPanel({
   locked: boolean;
   onReload: () => Promise<void>;
 }) {
+  const t = useTranslations();
   const available = departments.filter(
     (d) =>
       d.active &&
@@ -130,20 +132,20 @@ export function BrigadeCalendarPanel({
       <CardContent>
         <Stack spacing={2}>
           <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
-            <Typography variant="h6">Plan brygad — dni i godziny</Typography>
+            <Typography variant="h6">Plan zmian — dni i godziny</Typography>
             <Button onClick={() => setOpen(!open)}>
               {open ? 'Zwiń' : 'Konfiguruj plan'}
             </Button>
           </Stack>
           <Typography variant="body2">
-            Nominał brygadowy wynika wyłącznie z zapisanego planu. Brak wpisu
+            Nominał zmiany wynika wyłącznie z zapisanego planu. Brak wpisu
             oznacza brak planu, nie dzień wolny. Zapis planu nie przelicza
             rozliczenia.
           </Typography>
           {open ? (
             <>
               <Alert severity="info">
-                Plan indywidualny zastępuje plan brygady. Istniejące ręczne
+                Plan indywidualny zastępuje plan zmiany. Istniejące ręczne
                 korekty dnia w edytorze mają pierwszeństwo. Obecność i absencje
                 pozostają osobnymi dokumentami.
               </Alert>
@@ -155,7 +157,7 @@ export function BrigadeCalendarPanel({
               <Stack direction={{ xs: 'column', md: 'row' }} spacing={1}>
                 <TextField
                   select
-                  label="Dział brygadowy"
+                  label="Dział z planem zmian"
                   value={departmentId}
                   onChange={(e) => {
                     setDepartmentId(e.target.value);
@@ -177,7 +179,7 @@ export function BrigadeCalendarPanel({
                 </TextField>
                 <TextField
                   select
-                  label="Brygada"
+                  label="Zmiana"
                   value={brigade}
                   onChange={(e) => {
                     setBrigade(e.target.value as EmployeeColorShift | '');
@@ -191,10 +193,10 @@ export function BrigadeCalendarPanel({
                     : []
                   ).map((b) => (
                     <MenuItem key={b} value={b}>
-                      {b}
+                      {t.organization.shifts[b]}
                     </MenuItem>
                   ))}
-                  <MenuItem value="">Bez brygady — plan indywidualny</MenuItem>
+                  <MenuItem value="">Bez zmiany — plan indywidualny</MenuItem>
                 </TextField>
                 <TextField
                   select
@@ -204,7 +206,7 @@ export function BrigadeCalendarPanel({
                   fullWidth
                 >
                   <MenuItem value="" disabled={!brigade}>
-                    {brigade ? 'Cała brygada' : 'Wybierz pracownika'}
+                    {brigade ? 'Cała zmiana' : 'Wybierz pracownika'}
                   </MenuItem>
                   {members.map((e) => (
                     <MenuItem key={e.id} value={e.id}>
@@ -302,7 +304,7 @@ export function BrigadeCalendarPanel({
                 {selected
                   ? `${selected.dayOffCode ?? selected.kind}, ${selected.plannedHours} h${selected.startTime ? ' ' + selected.startTime + '–' + selected.endTime : ''}`
                   : 'Brak aktywnego wpisu'}
-                . Pracownicy brygady na tę datę: {members.length}.
+                . Pracownicy przypisani do zmiany na tę datę: {members.length}.
               </Typography>
               {selected ? (
                 <Button
@@ -333,7 +335,7 @@ export function BrigadeCalendarPanel({
                     disabled={locked || busy}
                     onClick={() => void save(true)}
                   >
-                    Przywróć plan brygady
+                    Przywróć plan zmiany
                   </Button>
                 ) : null}
               </Stack>

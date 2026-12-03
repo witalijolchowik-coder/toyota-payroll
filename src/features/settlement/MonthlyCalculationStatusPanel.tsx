@@ -257,14 +257,14 @@ export function MonthlyCalculationStatusPanel({
           <Stack spacing={1}>
             {manualRecalculationOnly ? (
               <Alert severity="info">
-                Miesiąc obejmuje dział z planem brygadowym. Wyniki historyczne
-                nie są zapisywane automatycznie. Użyj „Przelicz miesiąc” dopiero
-                po sprawdzeniu planu.
+                Miesiąc obejmuje dział z planem zmian. Wyniki historyczne nie są
+                zapisywane automatycznie. Użyj „Przelicz miesiąc” dopiero po
+                sprawdzeniu planu.
               </Alert>
             ) : null}
             {!calculationAllowed ? (
               <Alert severity="warning">
-                Brak planu niektórych dni brygadowych. Uzupełnij jawne dni pracy
+                Brak planu zmiany dla niektórych dni. Uzupełnij jawne dni pracy
                 i dni wolne przed przeliczeniem lub zamknięciem miesiąca.
               </Alert>
             ) : null}

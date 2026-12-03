@@ -1120,8 +1120,8 @@ export const pl = {
       RED: 'Zmiana Red',
       WHITE: 'Zmiana White',
       BLUE: 'Zmiana Blue',
-      YELLOW: 'Brygada Yellow',
-      ORANGE: 'Brygada Orange',
+      YELLOW: 'Zmiana Yellow',
+      ORANGE: 'Zmiana Orange',
     },
     shiftModes: {
       UNKNOWN: 'Nie skonfigurowano',
@@ -1985,7 +1985,7 @@ export const pl = {
         'critical-read-failure':
           'Nie udało się odczytać części danych źródłowych. Wartości zależne pozostają nierozstrzygnięte.',
         'missing-brigade-schedule':
-          'Brak jawnego planu brygady — uzupełnij dni pracy i dni wolne.',
+          'Brak jawnego planu zmiany — uzupełnij dni pracy i dni wolne.',
       },
     },
     review: {

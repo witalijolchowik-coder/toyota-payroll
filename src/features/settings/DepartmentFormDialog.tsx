@@ -177,13 +177,13 @@ export function DepartmentFormDialog({
                 onChange={(e) => setBrigadeEnabled(e.target.checked)}
               />
             }
-            label="Grafik brygadowy — jawny plan dni (opcjonalnie)"
+            label="Grafik zmian — jawny plan dni (opcjonalnie)"
           />
           {brigadeEnabled ? (
             <>
               <TextField
                 type="date"
-                label="Grafik brygadowy obowiązuje od"
+                label="Grafik zmian obowiązuje od"
                 value={brigadeFrom}
                 onChange={(e) => setBrigadeFrom(e.target.value)}
                 slotProps={{ inputLabel: { shrink: true } }}

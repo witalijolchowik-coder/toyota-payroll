@@ -619,23 +619,31 @@ describe('SettlementGrid', () => {
     ).toHaveTextContent('1');
   });
 
-  it('shows the dated effective group instead of the conflicting master group', () => {
-    const blueMaster = { ...employee, shiftAssignment: 'BLUE' as const };
-    render(
-      <SettlementGrid
-        employees={[blueMaster]}
-        departments={[department]}
-        employeeAssignments={[
-          assignment(blueMaster, 'RED', '2026-07-01', null),
-        ]}
-        days={createCalendarDays('2026-07')}
-        dailyValues={[]}
-      />,
-    );
+  it.each([
+    ['RED', 'Zmiana Red'],
+    ['YELLOW', 'Zmiana Yellow'],
+    ['ORANGE', 'Zmiana Orange'],
+  ] as const)(
+    'shows the dated %s shift instead of the conflicting master group',
+    (color, label) => {
+      const blueMaster = { ...employee, shiftAssignment: 'BLUE' as const };
+      render(
+        <SettlementGrid
+          employees={[blueMaster]}
+          departments={[department]}
+          employeeAssignments={[
+            assignment(blueMaster, color, '2026-07-01', null),
+          ]}
+          days={createCalendarDays('2026-07')}
+          dailyValues={[]}
+        />,
+      );
 
-    expect(screen.getByText('Zmiana Red')).toBeInTheDocument();
-    expect(screen.queryByText('Zmiana Blue')).not.toBeInTheDocument();
-  });
+      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(screen.queryByText(/^Brygada /)).not.toBeInTheDocument();
+      expect(screen.queryByText('Zmiana Blue')).not.toBeInTheDocument();
+    },
+  );
 
   it('shows the visible First-shift fallback when the dated group is missing', () => {
     const blueMaster = { ...employee, shiftAssignment: 'BLUE' as const };
