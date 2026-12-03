@@ -67,6 +67,57 @@ const department: Department = {
 };
 
 describe('SettlementGrid', () => {
+  it('shows the scoped Smusz split on November 5 and ordinary L4 on both days for another employee', () => {
+    const smusz = {
+      ...employee,
+      id: 'smusz',
+      tetaNumber: 'WT-07832532',
+      firstName: 'Kacper',
+      lastName: 'Smusz',
+    };
+    const l4: Absence = {
+      ...metadata,
+      id: 'confirmed-l4',
+      employeeId: smusz.id,
+      tetaNumber: smusz.tetaNumber,
+      monthId: '2026-11',
+      startDate: '2026-11-05',
+      endDate: '2026-11-06',
+      absenceCode: 'L4',
+      status: 'ACTIVE',
+      source: 'absence_import',
+      importId: 'l4-import',
+      hoursPerDay: null,
+      note: null,
+    };
+    render(
+      <SettlementGrid
+        employees={[smusz, employee]}
+        departments={[department]}
+        days={createCalendarDays('2026-11', {
+          today: new Date('2026-12-03'),
+        }).slice(4, 6)}
+        dailyValues={[]}
+        absences={[
+          l4,
+          {
+            ...l4,
+            id: 'other-l4',
+            employeeId: employee.id,
+            tetaNumber: employee.tetaNumber,
+          },
+        ]}
+        displayMode="hours"
+      />,
+    );
+    const cells = (name: string) =>
+      within(screen.getByText(name).closest('tr')!)
+        .getAllByRole('cell')
+        .slice(1)
+        .map((cell) => cell.textContent);
+    expect(cells('Kacper Smusz')).toEqual(['5,5 h + NI 2,5 h', 'L4']);
+    expect(cells('Jan Kowalski')).toEqual(['L4', 'L4']);
+  });
   it('uses the same compact row sizing and daily cell structure for a colorless individual schedule', () => {
     const individual = {
       ...employee,

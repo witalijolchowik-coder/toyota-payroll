@@ -42,6 +42,10 @@ import type {
   IsoDate,
 } from '../../types/firestore';
 import { resolveEmploymentCoveredAbsence } from '../../utils/absences';
+import {
+  novemberSmuszCalendarLabel,
+  resolveNovemberSmuszCorrection,
+} from '../../utils/payroll/novemberSmuszCorrection';
 import { resolveBalanceCalendarDeviation } from '../../utils/payroll/balanceSourceDeviation';
 import { plannedNightContext } from '../../utils/payroll/plannedNightContext';
 import {
@@ -373,8 +377,15 @@ export function SettlementGrid({
                             absencesByEmployee.get(employee.id) ?? [],
                             day.isoDate,
                           );
-                        const absenceLabel =
-                          absenceResolution.kind === 'governed'
+                        const novemberCorrection =
+                          resolveNovemberSmuszCorrection(
+                            employee.tetaNumber,
+                            day.isoDate,
+                            absenceResolution,
+                          );
+                        const absenceLabel = novemberCorrection
+                          ? novemberSmuszCalendarLabel(novemberCorrection)
+                          : absenceResolution.kind === 'governed'
                             ? absenceResolution.code === 'L4' &&
                               absenceResolution.confirmation === 'reported'
                               ? t.settlement.grid.reportedL4Label
@@ -382,8 +393,9 @@ export function SettlementGrid({
                             : absenceResolution.kind === 'ambiguous'
                               ? absenceResolution.codes.join('/')
                               : null;
-                        const appearanceKey =
-                          absenceResolution.kind === 'governed'
+                        const appearanceKey = novemberCorrection
+                          ? appearanceKeyForAbsence('NI', 'confirmed')
+                          : absenceResolution.kind === 'governed'
                             ? appearanceKeyForAbsence(
                                 absenceResolution.code,
                                 absenceResolution.confirmation,
@@ -416,29 +428,34 @@ export function SettlementGrid({
                             });
                         const hasGoverningAbsence =
                           absenceResolution.kind !== 'none';
-                        const warnings = resolveAttendanceWarnings({
-                          hasExplicitValue: (value.hours ?? 0) > 0,
-                          hasActiveAbsence: hasGoverningAbsence,
-                          manualAbsenceOverridesImport,
-                          isWorkingDay:
-                            plannedDay === undefined
-                              ? day.isWorkingDay
-                              : plannedDay.status === 'WORKING' ||
-                                plannedDay.status === 'BHP',
-                          isWithinEmployment:
-                            value.calendarState !== 'outside-employment',
-                        });
-                        const tooltip = buildTooltip({
-                          value,
-                          plannedDay,
-                          absenceResolution,
-                          warnings,
-                          isSettled,
-                          workTimeBreakdown,
-                          manualAbsenceOverridesImport,
-                          t,
-                        });
+                        const warnings = novemberCorrection
+                          ? []
+                          : resolveAttendanceWarnings({
+                              hasExplicitValue: (value.hours ?? 0) > 0,
+                              hasActiveAbsence: hasGoverningAbsence,
+                              manualAbsenceOverridesImport,
+                              isWorkingDay:
+                                plannedDay === undefined
+                                  ? day.isWorkingDay
+                                  : plannedDay.status === 'WORKING' ||
+                                    plannedDay.status === 'BHP',
+                              isWithinEmployment:
+                                value.calendarState !== 'outside-employment',
+                            });
+                        const tooltip = novemberCorrection
+                          ? absenceLabel
+                          : buildTooltip({
+                              value,
+                              plannedDay,
+                              absenceResolution,
+                              warnings,
+                              isSettled,
+                              workTimeBreakdown,
+                              manualAbsenceOverridesImport,
+                              t,
+                            });
                         const canEdit =
+                          !novemberCorrection &&
                           !isSettled &&
                           value.calendarState !== 'future' &&
                           value.calendarState !== 'outside-employment' &&
@@ -538,7 +555,8 @@ export function SettlementGrid({
                                         >
                                           {absenceLabel}
                                         </Box>
-                                        {persistedValue &&
+                                        {!novemberCorrection &&
+                                        persistedValue &&
                                         !manualAbsenceOverridesImport ? (
                                           <Box
                                             component="span"

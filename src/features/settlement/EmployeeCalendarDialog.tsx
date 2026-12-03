@@ -24,6 +24,10 @@ import type {
   EmployeeAssignment,
 } from '../../types/firestore';
 import { resolveEmploymentCoveredAbsence } from '../../utils/absences';
+import {
+  novemberSmuszCalendarLabel,
+  resolveNovemberSmuszCorrection,
+} from '../../utils/payroll/novemberSmuszCorrection';
 import { resolveBalanceCalendarDeviation } from '../../utils/payroll/balanceSourceDeviation';
 import { plannedNightContext } from '../../utils/payroll/plannedNightContext';
 import {
@@ -220,8 +224,14 @@ export function EmployeeCalendarDialog({
                 employeeAbsences,
                 cell.day.isoDate,
               );
-              const absenceLabel =
-                absenceResolution.kind === 'governed'
+              const novemberCorrection = resolveNovemberSmuszCorrection(
+                employee.tetaNumber,
+                cell.day.isoDate,
+                absenceResolution,
+              );
+              const absenceLabel = novemberCorrection
+                ? novemberSmuszCalendarLabel(novemberCorrection)
+                : absenceResolution.kind === 'governed'
                   ? absenceResolution.code === 'L4' &&
                     absenceResolution.confirmation === 'reported'
                     ? t.settlement.grid.reportedL4Label
@@ -229,8 +239,9 @@ export function EmployeeCalendarDialog({
                   : absenceResolution.kind === 'ambiguous'
                     ? absenceResolution.codes.join('/')
                     : null;
-              const appearanceKey =
-                absenceResolution.kind === 'governed'
+              const appearanceKey = novemberCorrection
+                ? appearanceKeyForAbsence('NI', 'confirmed')
+                : absenceResolution.kind === 'governed'
                   ? appearanceKeyForAbsence(
                       absenceResolution.code,
                       absenceResolution.confirmation,
@@ -241,18 +252,24 @@ export function EmployeeCalendarDialog({
                   persistedValue,
                   absenceResolution,
                 );
-              const warnings = resolveAttendanceWarnings({
-                hasExplicitValue: (value.hours ?? 0) > 0,
-                hasActiveAbsence: absenceResolution.kind !== 'none',
-                manualAbsenceOverridesImport,
-                isWorkingDay:
-                  plannedDay === undefined
-                    ? cell.day.isWorkingDay
-                    : plannedDay.status === 'WORKING' ||
-                      plannedDay.status === 'BHP',
-                isWithinEmployment: isDayWithinEmployment(employee, cell.day),
-              });
+              const warnings = novemberCorrection
+                ? []
+                : resolveAttendanceWarnings({
+                    hasExplicitValue: (value.hours ?? 0) > 0,
+                    hasActiveAbsence: absenceResolution.kind !== 'none',
+                    manualAbsenceOverridesImport,
+                    isWorkingDay:
+                      plannedDay === undefined
+                        ? cell.day.isWorkingDay
+                        : plannedDay.status === 'WORKING' ||
+                          plannedDay.status === 'BHP',
+                    isWithinEmployment: isDayWithinEmployment(
+                      employee,
+                      cell.day,
+                    ),
+                  });
               const canEdit =
+                !novemberCorrection &&
                 !isSettled &&
                 !cell.day.isFuture &&
                 value.calendarState !== 'outside-employment';
@@ -409,7 +426,8 @@ export function EmployeeCalendarDialog({
                             )}
                           </Typography>
                         ) : null}
-                        {!manualAbsenceOverridesImport ? (
+                        {!novemberCorrection &&
+                        !manualAbsenceOverridesImport ? (
                           <Typography
                             variant="body2"
                             color={
@@ -429,7 +447,8 @@ export function EmployeeCalendarDialog({
                             {hoursLabel}
                           </Typography>
                         ) : null}
-                        {value.workTimeCorrection &&
+                        {!novemberCorrection &&
+                        value.workTimeCorrection &&
                         !manualAbsenceOverridesImport ? (
                           <Typography
                             variant="caption"
@@ -444,7 +463,9 @@ export function EmployeeCalendarDialog({
                             )}
                           </Typography>
                         ) : null}
-                        {workTimeBreakdown && value.workTimeCorrection ? (
+                        {!novemberCorrection &&
+                        workTimeBreakdown &&
+                        value.workTimeCorrection ? (
                           <Typography variant="caption" color="text.secondary">
                             {interpolate(
                               value.workTimeCorrection.plannedStartTime &&

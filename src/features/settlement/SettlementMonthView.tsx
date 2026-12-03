@@ -54,6 +54,7 @@ import {
   resolveMonthlyEmployeeEntitlements,
 } from '../../utils/payroll';
 import type { AbsenceCode } from '../../utils/absences';
+import { resolveNovemberSmuszMonthlyCorrection } from '../../utils/payroll/novemberSmuszCorrection';
 import { CalendarConstructorToolbar } from './CalendarConstructorToolbar';
 import {
   calendarConstructorBlockedReason,
@@ -364,8 +365,20 @@ export function SettlementMonthView({ monthId }: SettlementMonthViewProps) {
   const calculationDrafts = data.month.isSettled
     ? (data.closedVersion?.drafts ?? [])
     : dynamicCalculationDrafts;
+  const novemberCorrection = participatingEmployees
+    .map((employee) =>
+      resolveNovemberSmuszMonthlyCorrection(
+        monthId,
+        employee,
+        participatingAbsences,
+      ),
+    )
+    .find((correction) => correction !== null);
   const calculationInputHash = createMonthlyCalculationInputHash({
     monthId,
+    // A previous calculation using the same raw inputs must not skip the
+    // new hourly allocation. Preserve input hashes for all other cases.
+    ...(novemberCorrection ? { novemberCorrection } : {}),
     employees: participatingEmployees,
     dailyValues: participatingDailyValues,
     absences: participatingAbsences,

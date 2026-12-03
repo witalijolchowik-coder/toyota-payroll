@@ -34,6 +34,7 @@ import {
 } from './calendar';
 import type { EmployeeSettlementEntitlements } from './employeeEntitlements';
 import { dateToIsoDate, getPayrollMonthDateRange } from './month';
+import { resolveNovemberSmuszMonthlyCorrection } from './novemberSmuszCorrection';
 import { resolveEmployeeMonthlyGrossSalary } from './employeeReadiness';
 import { plannedNightContext } from './plannedNightContext';
 import { resolveEffectivePayrollSetting } from './settings';
@@ -446,12 +447,14 @@ function calculateAbsencePeriods({
   absences,
   calendarOptions,
   plannedSchedule,
+  hourlyL4Exclusion,
 }: {
   monthId: MonthId;
   employee: Employee;
   absences: readonly Absence[];
   calendarOptions: PayrollCalendarOptions;
   plannedSchedule?: readonly PlannedScheduleDay[];
+  hourlyL4Exclusion: { date: IsoDate; l4Id: string } | null;
 }): PayrollDraftAbsencePeriod[] {
   const range = getPayrollMonthDateRange(monthId);
   const monthStart = dateToIsoDate(range.start);
@@ -480,6 +483,8 @@ function calculateAbsencePeriods({
         if (
           day.isoDate < overlap.start ||
           day.isoDate > overlap.end ||
+          (hourlyL4Exclusion?.l4Id === absence.id &&
+            hourlyL4Exclusion.date === day.isoDate) ||
           !isWorkingDay ||
           !isDateCoveredByContracts(employee, day.isoDate)
         ) {
@@ -717,6 +722,9 @@ export function calculateEmployeeMonthlyDraft({
   const conflictDays: IsoDate[] = [];
   const outsideEmploymentValueDays: IsoDate[] = [];
   const absenceGroups = new Map<string, PayrollDraftAbsenceGroup>();
+  const novemberCorrection = participatesInMonth
+    ? resolveNovemberSmuszMonthlyCorrection(monthId, employee, activeAbsences)
+    : null;
   const workTimeDeviations: DailyWorkTimeDeviation[] = [];
   const workTimeDeviationsByDate = new Map<IsoDate, DailyWorkTimeDeviation>();
   const recordWorkTimeDeviation = (
@@ -764,6 +772,27 @@ export function calculateEmployeeMonthlyDraft({
         activeAbsences,
         day.isoDate,
       );
+      if (novemberCorrection?.date === day.isoDate) {
+        const { workedHours, niHours } = novemberCorrection;
+        explicitHours += workedHours;
+        manualHours += workedHours;
+        physicallyWorkedDates.add(day.isoDate);
+        addAbsenceHours(absenceGroups, 'NI', niHours);
+        recordWorkTimeDeviation(day.isoDate, {
+          normalWorkHours: workedHours,
+          privateTimeHours: 0,
+          extraHours: 0,
+          overtime50Hours: 0,
+          overtime100Hours: 0,
+          overtime100Reasons: [],
+          coverableNiHours: 0,
+          holidayWorkBonusEligible: false,
+          nightOvertimeHours: 0,
+          nightAllowanceHours: 0,
+          unresolved: false,
+        });
+        return;
+      }
       const hasGoverningAbsence = absenceResolution.kind !== 'none';
       const hasReportedL4 =
         absenceResolution.kind === 'governed' &&
@@ -936,7 +965,22 @@ export function calculateEmployeeMonthlyDraft({
     absences: payrollEffectiveAbsences,
     calendarOptions,
     plannedSchedule,
+    hourlyL4Exclusion: novemberCorrection,
   });
+  if (novemberCorrection) {
+    const { date, niHours } = novemberCorrection;
+    baseAbsencePeriods.push({
+      id: `ni-correction:${date}`,
+      code: 'NI',
+      startDate: date,
+      endDate: date,
+      workingDayCount: 1,
+      workingHours: niHours,
+      workingDates: [{ date, hours: niHours }],
+      note: null,
+      overtimeTimeOff: false,
+    });
+  }
   const eligibleWorkingDays = countEligibleWorkingDays({
     monthId,
     employee,

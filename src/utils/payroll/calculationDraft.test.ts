@@ -23,7 +23,11 @@ import {
   resolveEmploymentCoveredAbsence,
   resolveGoverningAbsence,
 } from '../absences';
-import { prepareSettlementExportPackage } from '../reports/settlementExports';
+import {
+  prepareSettlementExportPackage,
+  SOZ_CSV_HEADERS,
+} from '../reports/settlementExports';
+import { absenceTypeName } from '../reports/absenceWorkbook';
 import { plannedIntervalForShift } from './workTimeDeviations';
 
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
@@ -288,6 +292,102 @@ function normativeSchedule(monthId: MonthId = '2026-06'): PlannedScheduleDay[] {
 }
 
 describe('employee monthly calculation draft', () => {
+  it('allocates only Smusz’s November 5 to 5.5 regular hours and 2.5 NI while retaining the confirmed two-date L4', () => {
+    const target = employee({
+      tetaNumber: 'WT-07832532',
+      firstName: 'Kacper',
+      lastName: 'Smusz',
+      citizenship: 'PL',
+      employmentStartDate: utcDate('2026-11-05'),
+      employmentEndDate: utcDate('2026-11-06'),
+      employmentEndEvents: [explicitEmploymentEnd('2026-11-06')],
+    });
+    const l4 = absence({
+      monthId: '2026-11',
+      tetaNumber: target.tetaNumber,
+      startDate: '2026-11-05',
+      endDate: '2026-11-06',
+    });
+    const original = structuredClone(l4);
+    const calculate = (worker: Employee, record: Absence) =>
+      draft({
+        monthId: '2026-11',
+        target: worker,
+        absences: [record],
+        plannedSchedule: normativeSchedule('2026-11'),
+      });
+    const result = calculate(target, l4);
+    expect(result.attendance.explicitHours).toBe(5.5);
+    expect(result.workTime).toMatchObject({
+      normalWorkHours: 5.5,
+      nightHours: 0,
+      overtime50Hours: 0,
+      overtime100Hours: 0,
+      niedoczasHours: 0,
+    });
+    expect(result.absences.l4Hours).toBe(8);
+    expect(result.absences.gnHours).toBe(0);
+    expect(l4).toEqual(original);
+
+    const exports = prepareSettlementExportPackage({
+      monthId: '2026-11',
+      monthNominalHours: 160,
+      records: [
+        { employee: target, draft: result, identity: { pesel: '87010409887' } },
+      ],
+    });
+    const cells = exports.soz.polishRows[0]?.cells;
+    expect(
+      cells?.[
+        SOZ_CSV_HEADERS.indexOf('Godziny zwykłe (suma dzienne plus nocne) ')
+      ],
+    ).toBe('5,5');
+    expect(
+      cells?.[
+        SOZ_CSV_HEADERS.indexOf(
+          'Godziny nieobecność usprawiedliwiona bezpłatna (niepłatna) NI',
+        )
+      ],
+    ).toBe('2,5');
+    expect(cells?.[SOZ_CSV_HEADERS.indexOf('Godziny chorobowe L4')]).toBe('8');
+    expect(exports.absences.polishRows).toHaveLength(2);
+    expect(exports.absences.polishRows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'L4',
+          startDate: '2026-11-05',
+          endDate: '2026-11-06',
+          workingHours: 8,
+        }),
+        expect.objectContaining({
+          code: 'NI',
+          type: absenceTypeName('NI'),
+          startDate: '2026-11-05',
+          endDate: '2026-11-05',
+          workingHours: 2.5,
+        }),
+      ]),
+    );
+
+    const ordinary = calculate(
+      { ...target, tetaNumber: 'T001' },
+      { ...l4, tetaNumber: 'T001' },
+    );
+    expect(ordinary.attendance.explicitHours).toBe(0);
+    expect(ordinary.absences.l4Hours).toBe(16);
+    expect(ordinary.absences.periods).toHaveLength(1);
+    expect(
+      calculate(target, { ...l4, source: 'manual' }).attendance.explicitHours,
+    ).toBe(0);
+    expect(
+      calculate(target, { ...l4, endDate: '2026-11-05' }).attendance
+        .explicitHours,
+    ).toBe(0);
+    expect(
+      calculate(target, { ...l4, status: 'CANCELLED' }).attendance
+        .explicitHours,
+    ).toBe(0);
+  });
   it('retains cross-month L4 periods while counting only October scheduled dates', () => {
     const schedule = normativeSchedule('2026-10').map((day) => ({
       ...day,
