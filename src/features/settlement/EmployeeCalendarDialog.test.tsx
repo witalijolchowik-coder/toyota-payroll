@@ -12,6 +12,7 @@ import type { PlannedScheduleDay } from '../../utils/schedule';
 import { generateEmployeeMonthlySchedule } from '../../utils/schedule';
 import { october2026Schedule } from '../../utils/schedule/october2026.test-support';
 import { compactBrigadeShiftLabel } from './compactBrigadeShiftLabel';
+import { DEFAULT_CALENDAR_APPEARANCE } from '../../utils/calendarAppearance';
 
 it('renders a colorless plan in the ordinary calendar layout', () => {
   const employee = { ...balanceEmployee(), departmentId: 'utrzymanie-ruchu' };
@@ -61,7 +62,7 @@ it.each([
   ['FIRST', '06:00', '18:00', 'D12'],
   ['NIGHT', '18:00', '06:00', 'N12'],
 ] as const)(
-  'labels a 12-hour %s plan in the personal calendar',
+  'labels a 12-hour %s plan and colors recorded hours by that shift',
   (shift, start, end, label) => {
     const employee = balanceEmployee();
     const date = '2026-09-10';
@@ -89,7 +90,15 @@ it.each([
         days={createCalendarDays('2026-09', {
           today: new Date('2026-10-01'),
         }).filter((d) => d.isoDate === date)}
-        dailyValues={[]}
+        dailyValues={[
+          {
+            ...balanceDaily(date),
+            hours: 12,
+            source: 'manual',
+            importId: null,
+            balanceSourceFacts: null,
+          },
+        ]}
         absences={[]}
         departments={[]}
         employeeAssignments={[]}
@@ -100,6 +109,12 @@ it.each([
       />,
     );
     expect(screen.getByText(new RegExp(`^${label} ·`))).toBeInTheDocument();
+    expect(screen.getByText('12 h')).toHaveStyle({
+      color:
+        DEFAULT_CALENDAR_APPEARANCE[
+          shift === 'NIGHT' ? 'nightShift' : 'firstShift'
+        ].text,
+    });
     expect(
       compactBrigadeShiftLabel({
         ...plannedDay,

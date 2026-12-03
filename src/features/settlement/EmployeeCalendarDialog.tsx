@@ -48,6 +48,7 @@ import { activeContracts } from '../../utils/employees';
 import {
   appearanceKeyForAbsence,
   appearanceKeyForPlannedDay,
+  manualHoursAppearanceKey,
 } from '../../utils/calendarAppearance';
 import { EffectiveAssignmentLabel } from './EffectiveAssignmentLabel';
 import {
@@ -433,7 +434,9 @@ export function EmployeeCalendarDialog({
                             color={
                               value.kind === 'manual' ||
                               value.kind === 'imported-override'
-                                ? palette.manualCorrection.text
+                                ? palette[
+                                    manualHoursAppearanceKey(appearanceKey)
+                                  ].text
                                 : palette[appearanceKey].text
                             }
                             sx={{

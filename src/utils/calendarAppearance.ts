@@ -180,3 +180,17 @@ export function appearanceKeyForPlannedDay(planned?: {
   if (planned?.shift === 'NIGHT') return 'nightShift';
   return 'worked';
 }
+
+/** A known shift keeps its color even when the displayed hours were edited. */
+export function manualHoursAppearanceKey(
+  appearanceKey: CalendarAppearanceKey,
+): CalendarAppearanceKey {
+  switch (appearanceKey) {
+    case 'firstShift':
+    case 'secondShift':
+    case 'nightShift':
+      return appearanceKey;
+    default:
+      return 'manualCorrection';
+  }
+}

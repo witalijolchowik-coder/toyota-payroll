@@ -6,6 +6,7 @@ import { createCalendarDays } from './monthUtils';
 import { resolveSettlementDepartments } from '../../services/settlementService';
 import { generateEmployeeMonthlySchedule } from '../../utils/schedule';
 import { calculateEmployeeMonthlyDraft } from '../../utils/payroll';
+import { DEFAULT_CALENDAR_APPEARANCE } from '../../utils/calendarAppearance';
 import { october2026Schedule } from '../../utils/schedule/october2026.test-support';
 import { buildSettlementExportPackageForMonth } from './settlementExportBuilder';
 import * as XLSX from 'xlsx';
@@ -67,6 +68,98 @@ const department: Department = {
 };
 
 describe('SettlementGrid', () => {
+  it('colors saved hours by the effective shift and passes the unchanged plan to the editor', () => {
+    const brigadeDepartment = {
+      ...department,
+      brigadeSchedulingFrom: '2026-11-01',
+    };
+    const shifts = [
+      ['2026-11-02', 'FIRST', '06:00', '14:00', 8, 'firstShift'],
+      ['2026-11-03', 'SECOND', '14:00', '22:00', 8, 'secondShift'],
+      ['2026-11-04', 'NIGHT', '22:00', '06:00', 8, 'nightShift'],
+      ['2026-11-05', 'FIRST', '06:00', '18:00', 12, 'firstShift'],
+      ['2026-11-06', 'NIGHT', '18:00', '06:00', 12, 'nightShift'],
+    ] as const;
+    const onEditCell = vi.fn();
+    const records: DailyValue[] = shifts.map(
+      ([date, shift, start, end, hours]) => ({
+        ...metadata,
+        id: date,
+        monthId: '2026-11',
+        employeeId: employee.id,
+        tetaNumber: employee.tetaNumber,
+        date,
+        hours,
+        source: shift === 'SECOND' ? 'attendance_import' : 'manual',
+        importId: shift === 'SECOND' ? 'balance-import' : null,
+        note: null,
+        manualOverride:
+          shift === 'SECOND'
+            ? {
+                hours,
+                note: null,
+                actorUid: 'test',
+                updatedAt: metadata.updatedAt,
+              }
+            : null,
+        workTimeCorrection: {
+          plannedShift: shift,
+          plannedStartTime: start,
+          plannedEndTime: end,
+          actualStartTime: start,
+          actualEndTime: end,
+          classificationOverride: null,
+        },
+      }),
+    );
+    render(
+      <SettlementGrid
+        employees={[employee]}
+        departments={[brigadeDepartment]}
+        days={createCalendarDays('2026-11', {
+          today: new Date('2026-12-03'),
+        }).slice(1, 6)}
+        dailyValues={records}
+        brigadeScheduleDays={shifts.map(([date, shift, start, end, hours]) => ({
+          id: date,
+          departmentId: department.id,
+          brigade: 'RED',
+          employeeId: null,
+          date,
+          kind: shift === 'NIGHT' ? 'NIGHT' : 'DAY',
+          startTime: start,
+          endTime: end,
+          plannedHours: hours,
+          status: 'ACTIVE',
+          note: null,
+        }))}
+        onEditCell={onEditCell}
+      />,
+    );
+    for (const [date, shift, start, end, hours, appearance] of shifts) {
+      const cell = screen.getByRole('button', {
+        name: `Edytuj dzień: Kowalski Jan, ${date}`,
+      });
+      expect(within(cell).getByText(`${hours} h`).parentElement).toHaveStyle({
+        color: DEFAULT_CALENDAR_APPEARANCE[appearance].text,
+        textDecoration: 'underline',
+      });
+      fireEvent.click(cell);
+      expect(onEditCell).toHaveBeenLastCalledWith(
+        employee,
+        expect.objectContaining({ isoDate: date }),
+        expect.objectContaining({ hours }),
+        false,
+        expect.objectContaining({
+          shift,
+          plannedStartTime: start,
+          plannedEndTime: end,
+          hours,
+        }),
+      );
+    }
+  });
+
   it('shows the scoped Smusz split on November 5 and ordinary L4 on both days for another employee', () => {
     const smusz = {
       ...employee,
@@ -782,6 +875,9 @@ describe('SettlementGrid', () => {
     );
 
     expect(screen.getByText('11 h')).toBeInTheDocument();
+    expect(screen.getByText('11 h').parentElement).toHaveStyle({
+      textDecoration: 'underline',
+    });
     expect(screen.getByLabelText('Nadgodziny dzienne: 1 h')).toHaveTextContent(
       '+1h',
     );

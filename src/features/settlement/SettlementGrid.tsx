@@ -73,6 +73,7 @@ import {
 import {
   appearanceKeyForAbsence,
   appearanceKeyForPlannedDay,
+  manualHoursAppearanceKey,
   type CalendarAppearanceKey,
   type CalendarAppearancePalette,
 } from '../../utils/calendarAppearance';
@@ -827,7 +828,7 @@ function cellValueSx(
   }
   if (kind === 'manual') {
     return {
-      color: palette.manualCorrection.text,
+      color: palette[manualHoursAppearanceKey(appearanceKey)].text,
       fontWeight: 750,
       textDecoration: 'underline',
       textDecorationThickness: '2px',
@@ -839,7 +840,7 @@ function cellValueSx(
   }
   if (kind === 'imported-override') {
     return {
-      color: palette.manualCorrection.text,
+      color: palette[manualHoursAppearanceKey(appearanceKey)].text,
       fontWeight: 800,
       textDecoration: 'underline',
       textDecorationThickness: '2px',
@@ -969,7 +970,9 @@ function CellHoursContent({
           display: 'inline-flex',
           alignItems: 'center',
           gap: 0.2,
-          ...(showBreakdown
+          ...(showBreakdown &&
+          valueKind !== 'manual' &&
+          valueKind !== 'imported-override'
             ? { color: palette[appearanceKey].text, fontStyle: 'italic' }
             : cellValueSx(valueKind, appearanceKey, palette)),
         }}
