@@ -55,6 +55,7 @@ import {
 } from '../../utils/payroll';
 import type { AbsenceCode } from '../../utils/absences';
 import { resolveNovemberSmuszMonthlyCorrection } from '../../utils/payroll/novemberSmuszCorrection';
+import { ACTUAL_NIGHT_ALLOWANCE_MONTH } from '../../utils/payroll/workTimeDeviations';
 import { CalendarConstructorToolbar } from './CalendarConstructorToolbar';
 import {
   calendarConstructorBlockedReason,
@@ -376,6 +377,9 @@ export function SettlementMonthView({ monthId }: SettlementMonthViewProps) {
     .find((correction) => correction !== null);
   const calculationInputHash = createMonthlyCalculationInputHash({
     monthId,
+    ...(monthId === ACTUAL_NIGHT_ALLOWANCE_MONTH
+      ? { nightAllowanceRule: 'actual-night-hours-v1' }
+      : {}),
     // A previous calculation using the same raw inputs must not skip the
     // new hourly allocation. Preserve input hashes for all other cases.
     ...(novemberCorrection ? { novemberCorrection } : {}),

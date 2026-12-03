@@ -17,6 +17,27 @@ import {
 import type { Absence } from '../../types/firestore';
 
 describe('authoritative Balance quantity and source precedence', () => {
+  it('includes November night overtime in both premiums without rounding credited Balance work up to raw punches', () => {
+    const facts = balanceFacts({
+      planned_start_time: '14:00',
+      planned_end_time: '22:00',
+      actual_start_time: '13:40',
+      actual_end_time: '00:01',
+      credited_hours: 10,
+      extra_hours: 2,
+      night_hours: 2,
+    });
+    const legacy = resolveBalanceCalendarDeviation(
+      facts,
+      '2026-10-12',
+      false,
+    ).deviation;
+    expect(legacy.nightAllowanceHours).toBe(0);
+    expect(
+      resolveBalanceCalendarDeviation(facts, '2026-11-09', false).deviation,
+    ).toEqual({ ...legacy, nightAllowanceHours: 2 });
+  });
+
   it('does not use unexplained zero-work days as eligible overtime shortages', () => {
     const result = resolveBalanceCalendarDeviation(
       balanceFacts({

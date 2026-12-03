@@ -65,12 +65,17 @@ function reportedFullMonthNominal(
   });
 }
 
-function reportMonthlyReference(
+function reportMonthlyNominalCell(
   record: SettlementExportRecord,
   monthId: string,
   reference: number,
 ) {
-  return reportedFullMonthNominal(record, monthId) ?? reference;
+  const scheduled = reportedFullMonthNominal(record, monthId);
+  // An incomplete November schedule cannot certify an employee's full-month
+  // target; keep the statutory reference in its own Nominały column.
+  return formatNullableNumber(
+    scheduled ?? (monthId === '2026-11' ? null : reference),
+  );
 }
 
 export interface ExportReadinessWarning {
@@ -798,7 +803,7 @@ function mapToyotaExportRow(
       formatNumber(paidOvertime50),
       formatNumber(paidOvertime100),
       formatNumber(draft.totals.nominalHours),
-      formatNumber(reportMonthlyReference(record, monthId, monthNominalHours)),
+      reportMonthlyNominalCell(record, monthId, monthNominalHours),
       formatNumber(absence('NN')),
       formatNumber(absence('NU')),
       formatNumber(absence('NI')),
@@ -859,8 +864,10 @@ function mapSozExportRow(
     draft.workTime.paidOvertime100Hours,
   );
   cells[sozColumn.employeeNominal] = formatNumber(draft.totals.nominalHours);
-  cells[sozColumn.monthNominal] = formatNumber(
-    reportMonthlyReference(record, monthId, monthNominalHours),
+  cells[sozColumn.monthNominal] = reportMonthlyNominalCell(
+    record,
+    monthId,
+    monthNominalHours,
   );
   cells[sozColumn.nnHours] = formatNumber(draft.absences.nnHours);
   const absence = (code: string) =>

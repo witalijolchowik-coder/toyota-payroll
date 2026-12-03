@@ -12,6 +12,58 @@ import {
 } from './settlementExports';
 
 describe('settlement export formats', () => {
+  it.each([null, 92])(
+    'exports November schedule nominal %s separately from employment and the 160 h statutory reference',
+    (full) => {
+      const records = [{ pesel: '87010409887' }, { passport: 'TEST12345' }].map(
+        (identity, i) => {
+          const record = exportRecord({
+            id: String(i),
+            tetaNumber: `T${i}`,
+            identity,
+          });
+          record.draft.employment.fullMonthScheduleNominalHours = full;
+          record.draft.totals.nominalHours = 72;
+          return record;
+        },
+      );
+      const exports = prepareSettlementExportPackage({
+        monthId: '2026-11',
+        monthNominalHours: 160,
+        records,
+      });
+      const check = (
+        headers: readonly string[],
+        rows: { cells: string[] }[],
+      ) => {
+        expect(rows).toHaveLength(2);
+        for (const { cells } of rows) {
+          expect(cells[headers.indexOf('Czas nominalny')]).toBe(
+            full === null ? '' : '92',
+          );
+          expect(
+            cells[
+              headers.indexOf(
+                'Harmonogram - nominał pracownika na dany miesiąc',
+              )
+            ],
+          ).toBe('72');
+        }
+      };
+      check(TOYOTA_EXPORT_HEADERS, exports.toyota.rows);
+      check(SOZ_CSV_HEADERS, [
+        ...exports.soz.polishRows,
+        ...exports.soz.foreignRows,
+      ]);
+      const workbook = XLSX.read(exports.toyota.workbook, { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json<(string | number)[]>(
+        workbook.Sheets['Nominały']!,
+        { header: 1 },
+      );
+      expect(rows[1]!.slice(2, 5)).toEqual([full ?? '', 72, 160]);
+    },
+  );
+
   it.each([{ pesel: '87010409887' }, { passport: 'TEST12345' }])(
     'exports Yellow 124 monthly reference without changing individual nominal or payroll (%j)',
     (identity) => {

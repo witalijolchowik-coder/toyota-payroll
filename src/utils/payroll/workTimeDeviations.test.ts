@@ -8,6 +8,57 @@ import {
 } from './workTimeDeviations';
 
 describe('daily work-time deviations', () => {
+  it('pays the November night allowance and the overtime premium on the same after-midnight shift hours without adding work', () => {
+    const today = resolveDailyWorkTimeDeviation({
+      planned: plannedIntervalForShift('SECOND'),
+      actual: { startTime: '14:00', endTime: '00:00' },
+      isWorkingDay: true,
+      recordedAttendance: { date: '2026-11-09', creditedHours: 10 },
+    });
+    expect(today).toMatchObject({
+      normalWorkHours: 8,
+      extraHours: 2,
+      overtime50Hours: 0,
+      overtime100Hours: 2,
+      nightAllowanceHours: 2,
+      unresolved: false,
+    });
+  });
+
+  it('counts eight Sunday night hours once, with both premiums, without making planned weekend work overtime', () => {
+    const actual = { startTime: '22:00', endTime: '06:00' };
+    const recordedAttendance = { date: '2026-11-08', creditedHours: 8 };
+    expect(
+      resolveDailyWorkTimeDeviation({
+        actual,
+        recordedAttendance,
+        isWorkingDay: false,
+        isSunday: true,
+      }),
+    ).toMatchObject({
+      normalWorkHours: 0,
+      extraHours: 8,
+      overtime100Hours: 8,
+      overtime50Hours: 0,
+      nightAllowanceHours: 8,
+    });
+    expect(
+      resolveDailyWorkTimeDeviation({
+        actual,
+        recordedAttendance,
+        planned: plannedIntervalForShift('NIGHT'),
+        isWorkingDay: true,
+        isSunday: true,
+      }),
+    ).toMatchObject({
+      normalWorkHours: 8,
+      extraHours: 0,
+      overtime100Hours: 0,
+      overtime50Hours: 0,
+      nightAllowanceHours: 8,
+    });
+  });
+
   it('includes the approved October 24 night overtime in the allowance exactly once', () => {
     const planned = {
       shift: 'NIGHT' as const,

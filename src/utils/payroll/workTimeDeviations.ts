@@ -107,6 +107,12 @@ const NIGHT_WINDOWS = [
   { start: MINUTES_PER_DAY, end: MINUTES_PER_DAY + 6 * 60 },
 ];
 
+export const ACTUAL_NIGHT_ALLOWANCE_MONTH = '2026-11';
+
+export function usesActualNightAllowance(date: string | undefined): boolean {
+  return date?.slice(0, 7) === ACTUAL_NIGHT_ALLOWANCE_MONTH;
+}
+
 export function isValidClockTime(value: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
@@ -320,6 +326,10 @@ export function resolveDailyWorkTimeDeviation({
   const actualNightHours = nightOverlapHours(
     segment(actualInterval.start, actualInterval.end),
   );
+  const novemberNightHours =
+    actual && usesActualNightAllowance(recordedAttendance?.date)
+      ? physicalNightHours(actual)
+      : null;
   const scheduledNightAllowance = resolveScheduledNightAllowance({
     planned:
       nightAllowancePlanned === undefined ? planned : nightAllowancePlanned,
@@ -388,11 +398,19 @@ export function resolveDailyWorkTimeDeviation({
       coverableNiHours: 0,
       holidayWorkBonusEligible: isPublicHoliday && extraHours > 0,
       nightOvertimeHours: roundHours(overtime100FromNight),
-      nightAllowanceHours: nightAllowanceReviewReason
-        ? actualNightHours
-        : repeatedHours
-          ? actualNightHours + repeatedHours
-          : scheduledNightAllowance.nightAllowanceHours,
+      // The November allowance is a premium on actual overnight work, not
+      // another set of worked hours. Overtime allocation remains independent.
+      nightAllowanceHours:
+        novemberNightHours !== null
+          ? Math.min(
+              novemberNightHours,
+              recordedAttendance?.creditedHours ?? novemberNightHours,
+            )
+          : nightAllowanceReviewReason
+            ? actualNightHours
+            : repeatedHours
+              ? actualNightHours + repeatedHours
+              : scheduledNightAllowance.nightAllowanceHours,
       unresolved: actualNightHours > 0 && nightReviewReason !== null,
     },
     classificationOverride,

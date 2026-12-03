@@ -237,6 +237,10 @@ export function DailyValueEditorDialog({
     (isExtraWorkDay || Boolean(plannedInterval && plannedShift));
   const workTimePreview = sourceTimesUnchanged
     ? resolveBalanceSourceDeviation(facts!, {
+        recordedAttendance: {
+          date: day.isoDate,
+          creditedHours: facts!.credited_hours,
+        },
         nightAllowanceReviewReason: plannedDay?.nightAllowanceReviewReason,
         planned: plannedInterval
           ? { ...plannedInterval, shift: plannedShift || null }

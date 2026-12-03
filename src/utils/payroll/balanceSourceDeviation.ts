@@ -9,6 +9,7 @@ import {
   physicalNightHours,
   resolveDailyWorkTimeDeviation,
   resolveScheduledNightAllowance,
+  usesActualNightAllowance,
   type DailyWorkTimeDeviation,
   type DailyWorkTimeDeviationInput,
   type PlannedWorkInterval,
@@ -70,9 +71,9 @@ export function resolveBalanceSourceDeviation(
     facts.credited_hours,
     facts.night_hours,
   );
-  // GODZ_NOC is a physical source fact. Only reliable actual/planned overlap
-  // becomes a payable allowance on a normative day; ambiguous plans keep the
-  // previous result until an operator has reviewed them.
+  // Keep the legacy planned-overlap basis for past calculations and preserve
+  // source evidence for missing punches. November separates the premium from
+  // overtime and uses the actual interval where it is available.
   const scheduledNightAllowance = context.isWorkingDay
     ? resolveScheduledNightAllowance({
         planned: context.planned,
@@ -83,6 +84,10 @@ export function resolveBalanceSourceDeviation(
   const physicalActualNight = actual
     ? physicalNightHours(actual, context.planned)
     : 0;
+  const novemberNightHours =
+    actual && usesActualNightAllowance(context.recordedAttendance?.date)
+      ? physicalNightHours(actual)
+      : null;
   const hasPotentialNightImpact =
     facts.night_hours > 0 ||
     physicalActualNight > 0 ||
@@ -234,9 +239,14 @@ export function resolveBalanceSourceDeviation(
       nightOvertimeHours: round(nightExtra),
       nightAllowanceHours: Math.min(
         facts.credited_hours,
-        nightReviewReason
-          ? sourceNightAllowance
-          : (scheduledNightAllowance?.nightAllowanceHours ??
+        novemberNightHours !== null
+          ? Math.min(
+              novemberNightHours,
+              facts.night_hours > 0 ? sourceNightAllowance : novemberNightHours,
+            )
+          : nightReviewReason
+            ? sourceNightAllowance
+            : (scheduledNightAllowance?.nightAllowanceHours ??
               sourceNightAllowance),
       ),
       unresolved,
@@ -283,6 +293,7 @@ export function resolveBalanceCalendarDeviation(
     : balancePlannedInterval(facts);
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   return resolveBalanceSourceDeviation(facts, {
+    recordedAttendance: { date, creditedHours: facts.credited_hours },
     planned,
     plannedSource: protectedPlan ? 'manual-correction' : 'balance-plan',
     nightAllowanceReviewReason: plannedDay?.nightAllowanceReviewReason ?? null,
