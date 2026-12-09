@@ -416,6 +416,18 @@ interface SozPremiumComponent {
 function additionalSozPremiums(
   draft: EmployeeMonthlyCalculationDraft,
 ): SozPremiumComponent[] {
+  const manualIncreases = draft.adjustments.entries.filter(
+    (entry) => entry.direction === 'INCREASE' && entry.amount > 0,
+  );
+  // The existing SOZ slot carries the sum of all manual increases. Name it
+  // only when the entire amount is a special allowance, not a mixed bonus.
+  const isSpecialAllowance =
+    manualIncreases.length > 0 &&
+    manualIncreases.every(
+      (entry) =>
+        entry.category === 'MANUAL_BONUS' &&
+        /^Dodatek\s+specjalny\b/i.test(entry.note.trimStart()),
+    );
   return [
     ...(draft.components.udtAllowanceBrutto > 0
       ? [
@@ -441,7 +453,9 @@ function additionalSozPremiums(
           {
             amount: draft.components.manualIncreases,
             tax: 'Brutto' as const,
-            description: 'Korekta ręczna',
+            description: isSpecialAllowance
+              ? 'Dodatek specjalny'
+              : 'Korekta ręczna',
           },
         ]
       : []),

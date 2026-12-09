@@ -640,6 +640,90 @@ describe('settlement export formats', () => {
     ]);
   });
 
+  it.each([0, 300])(
+    'names the special allowance in SOZ without changing any other cell (holiday bonus %i)',
+    (holidayWorkBonusBrutto) => {
+      const actual = draft({
+        components: { holidayWorkBonusBrutto, manualIncreases: 300 },
+      });
+      actual.adjustments.entries = [
+        {
+          id: 'special-allowance',
+          category: 'MANUAL_BONUS',
+          direction: 'INCREASE',
+          amount: 300,
+          note: 'Dodatek specjalny za listopad 2026 — zgłoszenie z 08.12.2026.',
+        },
+      ];
+      const makeExport = (d: EmployeeMonthlyCalculationDraft) =>
+        prepareSettlementExportPackage({
+          monthId: '2026-11',
+          monthNominalHours: 160,
+          records: [exportRecord({ id: '1', draft: d })],
+        });
+      const generic = structuredClone(actual);
+      generic.adjustments.entries[0]!.note = 'Inna korekta';
+      const baseline = makeExport(generic);
+      const result = makeExport(actual);
+      const descriptionIndex = holidayWorkBonusBrutto ? 136 : 128;
+      const row = result.soz.polishRows[0]!.cells;
+      expect(row).toHaveLength(138);
+      expect(row).toEqual(
+        baseline.soz.polishRows[0]!.cells.map((value, i) =>
+          i === descriptionIndex ? 'Dodatek specjalny' : value,
+        ),
+      );
+      expect(row.slice(descriptionIndex - 2, descriptionIndex + 1)).toEqual([
+        '300',
+        'Brutto',
+        'Dodatek specjalny',
+      ]);
+      if (holidayWorkBonusBrutto) {
+        expect(row.slice(126, 129)).toEqual([
+          '300',
+          'Brutto',
+          'Premia świąteczna ( za wykonania zleceń / pracy w świąteczne dni)',
+        ]);
+      }
+      expect(result.soz.polishCsv).toBe(
+        baseline.soz.polishCsv.replace(
+          ';Korekta ręczna;',
+          ';Dodatek specjalny;',
+        ),
+      );
+    },
+  );
+
+  it('does not describe a combined special allowance and other manual increase as a special allowance', () => {
+    const mixed = draft({ components: { manualIncreases: 350 } });
+    mixed.adjustments.entries = [
+      {
+        id: 'special',
+        category: 'MANUAL_BONUS',
+        direction: 'INCREASE',
+        amount: 300,
+        note: 'Dodatek specjalny',
+      },
+      {
+        id: 'other',
+        category: 'MANUAL_BONUS',
+        direction: 'INCREASE',
+        amount: 50,
+        note: 'Inna premia',
+      },
+    ];
+    const { soz } = prepareSettlementExportPackage({
+      monthId: '2026-11',
+      monthNominalHours: 160,
+      records: [exportRecord({ id: '1', draft: mixed })],
+    });
+    expect(soz.polishRows[0]!.cells.slice(126, 129)).toEqual([
+      '350',
+      'Brutto',
+      'Korekta ręczna',
+    ]);
+  });
+
   it('blocks a lossy SOZ export when more than two additional premium components are present', () => {
     const result = prepareSettlementExportPackage({
       monthId: '2026-06',
