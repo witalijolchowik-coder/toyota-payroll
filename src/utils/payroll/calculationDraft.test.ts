@@ -1,3 +1,5 @@
+import * as XLSX from 'xlsx';
+
 import type {
   Absence,
   Adjustment,
@@ -26,6 +28,7 @@ import {
 import {
   prepareSettlementExportPackage,
   SOZ_CSV_HEADERS,
+  TOYOTA_EXPORT_HEADERS,
 } from '../reports/settlementExports';
 import { absenceTypeName } from '../reports/absenceWorkbook';
 import { plannedIntervalForShift } from './workTimeDeviations';
@@ -1078,6 +1081,158 @@ describe('employee monthly calculation draft', () => {
     );
   });
 
+  it.each([
+    ['2026-11', '2026-11-06', '2026-11-10', '2026-11-11'],
+    ['2027-01', '2027-01-04', '2027-01-05', '2027-01-06'],
+  ] as const)(
+    'credits private-time make-up once in the monthly draft, Toyota and both SOZ exports (%s)',
+    (monthId, firstShortDay, secondShortDay, holiday) => {
+      const standard = normativeSchedule(monthId);
+      const workDates = new Set(
+        standard
+          .filter((d) => d.status === 'WORKING' && d.date !== holiday)
+          .slice(0, 17)
+          .map((d) => d.date),
+      );
+      expect(workDates.has(firstShortDay)).toBe(true);
+      expect(workDates.has(secondShortDay)).toBe(true);
+      const plannedSchedule = standard.map((d): PlannedScheduleDay =>
+        workDates.has(d.date)
+          ? d
+          : {
+              ...d,
+              status: 'DAY_OFF',
+              hours: 0,
+              shift: null,
+              plannedStartTime: null,
+              plannedEndTime: null,
+              plannedDuration: 0,
+            },
+      );
+      const shortDay = (
+        date: typeof firstShortDay | typeof secondShortDay,
+        startTime: string,
+        hours: number,
+      ) =>
+        dailyValue({
+          id: `employee-1_${date}`,
+          monthId,
+          date,
+          hours,
+          workTimeCorrection: {
+            workContext: 'NORMATIVE',
+            plannedShift: 'FIRST',
+            plannedStartTime: '06:00',
+            plannedEndTime: '14:00',
+            actualStartTime: startTime,
+            actualEndTime: '14:00',
+            classificationOverride: null,
+          },
+        });
+      const dailyValues = [
+        shortDay(firstShortDay, '06:15', 7.75),
+        shortDay(secondShortDay, '06:30', 7.5),
+        dailyValue({
+          id: `employee-1_${holiday}`,
+          monthId,
+          date: holiday,
+          hours: 8,
+          workTimeCorrection: {
+            workContext: 'EXTRA',
+            plannedShift: null,
+            plannedStartTime: null,
+            plannedEndTime: null,
+            actualStartTime: '22:00',
+            actualEndTime: '06:00',
+            classificationOverride: null,
+          },
+        }),
+      ];
+      const input = {
+        monthId,
+        plannedSchedule,
+        dailyValues,
+        calendarOptions: { publicHolidays: new Set<string>([holiday]) },
+        holidayWorkBonusDecision: 'CONFIRMED' as const,
+      };
+      const result = draft(input);
+      expect(result.workTime).toMatchObject({
+        normalWorkHours: 136,
+        nightHours: 8,
+        overtime100Hours: 8,
+        paidOvertime100Hours: 7.25,
+        privateTimeCoveredHours: 0.75,
+        shortageCovered100Hours: 0.75,
+        niedoczasHours: 0,
+      });
+      expect(result.workTime.overtimeAllocations).toMatchObject([
+        { demandDate: firstShortDay, sourceDate: holiday, hours: 0.25 },
+        { demandDate: secondShortDay, sourceDate: holiday, hours: 0.5 },
+      ]);
+      expect(result.attendance.workedHoursTotal).toBe(143.25);
+      expect(result.totals.nominalHours).toBe(136);
+      expect(result.components.holidayWorkBonusBrutto).toBe(300);
+      expect(draft(input)).toEqual(result);
+      expect(dailyValues.map((day) => day.hours)).toEqual([7.75, 7.5, 8]);
+
+      const withoutMakeUp = draft({
+        ...input,
+        dailyValues: dailyValues.slice(0, 2),
+      });
+      expect(withoutMakeUp.workTime).toMatchObject({
+        normalWorkHours: 135.25,
+        privateTimeCoveredHours: 0,
+        niedoczasHours: 0.75,
+      });
+
+      const exports = prepareSettlementExportPackage({
+        monthId,
+        monthNominalHours: 160,
+        records: [
+          {
+            employee: employee({ citizenship: 'PL' }),
+            identity: { pesel: '87010409887' },
+            draft: result,
+          },
+          {
+            employee: employee({ citizenship: 'UA' }),
+            identity: { passport: 'TEST202601' },
+            draft: result,
+          },
+        ],
+      });
+      expect(
+        exports.toyota.rows.map(({ cells }) => cells.slice(14, 18)),
+      ).toEqual([
+        ['136', '8', '0', '7,25'],
+        ['136', '8', '0', '7,25'],
+      ]);
+      const workbook = XLSX.read(exports.toyota.workbook, { type: 'array' });
+      const sheetRows = XLSX.utils.sheet_to_json<string[]>(
+        workbook.Sheets.Godziny!,
+        { header: 1, raw: false },
+      );
+      const headerIndex = sheetRows.findIndex((row) => row[0] === 'Nazwisko');
+      expect(sheetRows[headerIndex]).toEqual([...TOYOTA_EXPORT_HEADERS]);
+      const rows = sheetRows.slice(headerIndex + 1);
+      expect(rows.map((row) => row.slice(14, 18))).toEqual([
+        ['136', '8', '0', '7,25'],
+        ['136', '8', '0', '7,25'],
+      ]);
+      for (const [exportRows, csv] of [
+        [exports.soz.polishRows, exports.soz.polishCsv],
+        [exports.soz.foreignRows, exports.soz.foreignCsv],
+      ] as const) {
+        expect(exportRows).toHaveLength(1);
+        const { cells } = exportRows[0]!;
+        expect(cells).toHaveLength(SOZ_CSV_HEADERS.length);
+        expect(cells.slice(6, 10)).toEqual(['136', '8', '0', '7,25']);
+        expect(cells).toContain('300');
+        expect(csv).toContain(';136;8;0;7,25;');
+      }
+    },
+  );
+
   it('keeps the holiday suggestion but applies the coordinator confirmation or rejection', () => {
     const input = {
       dailyValues: [
@@ -1143,6 +1298,7 @@ describe('employee monthly calculation draft', () => {
     expect(result.workTime.wznCompensatedHours).toBe(8);
     expect(result.workTime.wznUnresolvedHours).toBe(0);
     expect(result.workTime.paidOvertime100Hours).toBe(0);
+    expect(result.workTime.normalWorkHours).toBe(168);
   });
 
   it('blocks completion when WZN has no linked 100% work', () => {

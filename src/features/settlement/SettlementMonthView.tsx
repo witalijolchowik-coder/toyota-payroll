@@ -377,6 +377,11 @@ export function SettlementMonthView({ monthId }: SettlementMonthViewProps) {
     .find((correction) => correction !== null);
   const calculationInputHash = createMonthlyCalculationInputHash({
     monthId,
+    ...(calculationDraftsBase.some(
+      (draft) => draft.workTime.privateTimeCoveredHours > 0,
+    )
+      ? { coveredPrivateTimeRule: 'credit-as-normal-v1' }
+      : {}),
     ...(monthId === ACTUAL_NIGHT_ALLOWANCE_MONTH
       ? { nightAllowanceRule: 'actual-night-hours-v1' }
       : {}),

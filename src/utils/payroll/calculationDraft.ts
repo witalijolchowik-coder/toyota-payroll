@@ -171,6 +171,7 @@ export interface EmployeeMonthlyCalculationDraft {
     physicallyWorkedDays: number;
   };
   workTime: {
+    /** Payable ordinary time, including worked overtime used to cover private time. */
     normalWorkHours: number;
     nightHours: number;
     privateTimeHours: number;
@@ -1372,7 +1373,12 @@ export function calculateEmployeeMonthlyDraft({
       physicallyWorkedDays: physicallyWorkedDates.size,
     },
     workTime: {
-      normalWorkHours: workTimeBeforeBalance.normalWorkHours,
+      // These worked hours were already removed from payable overtime by the
+      // allocation. Credit them once at the ordinary rate, without moving
+      // NI or compensatory time off or changing night-work eligibility.
+      normalWorkHours: roundMoney(
+        workTimeBeforeBalance.normalWorkHours + privateTimeCoveredHours,
+      ),
       nightHours: workTimeBeforeBalance.nightHours,
       privateTimeHours: workTimeBeforeBalance.privateTimeHours,
       privateTimeCoveredHours,

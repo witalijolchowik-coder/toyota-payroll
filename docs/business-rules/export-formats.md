@@ -80,6 +80,12 @@ assign the employee to PL or foreign CSV.
 
 SOZ CSV has no separate column for `odróbka za niedoczas`.
 
+Worked overtime hours allocated to cover private time are credited once in
+`Godziny zwykłe` in the combined Toyota workbook and both SOZ CSV files. Only
+the remaining payable overtime is shown in `Godziny 50` and `Godziny 100`.
+Night allowance is counted independently from actual night work; the
+allocation does not add ordinary hours for NI or compensatory time off.
+
 When overtime is used to cover `niedoczas` / `czas prywatny`, the system must
 generate an accompanying note. The coordinator must not be expected to write it
 manually.
