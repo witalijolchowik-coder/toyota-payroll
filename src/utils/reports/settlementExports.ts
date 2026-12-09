@@ -62,6 +62,7 @@ function reportedFullMonthNominal(
     monthId,
     scheduledHours,
     context: record.monthlyScheduleContext,
+    reportTetaNumber: record.employee.tetaNumber,
   });
 }
 

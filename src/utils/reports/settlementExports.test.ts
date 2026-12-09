@@ -64,6 +64,84 @@ describe('settlement export formats', () => {
     },
   );
 
+  it('uses the two confirmed November SOZ references without changing either employee schedule', () => {
+    const records = [
+      exportRecord({
+        id: 'zborowski',
+        tetaNumber: 'WT-07832651',
+        citizenship: 'PL',
+        identity: { pesel: '87010409887' },
+      }),
+      exportRecord({
+        id: 'troian',
+        tetaNumber: 'WT-00000002',
+        citizenship: 'UA',
+        identity: { passport: 'TEST12345' },
+      }),
+      exportRecord({
+        id: 'other',
+        tetaNumber: 'T-OTHER',
+        citizenship: 'UA',
+        identity: { passport: 'TEST12346' },
+      }),
+    ];
+    records[1]!.employee.payrollReportTetaNumber = 'WT-07832648';
+    const expected = new Map([
+      ['WT-07832651', { schedule: 92, reference: 160 }],
+      ['WT-07832648', { schedule: 152, reference: 160 }],
+      ['T-OTHER', { schedule: 152, reference: 152 }],
+    ]);
+    records.forEach((record) => {
+      const { schedule } = expected.get(
+        record.employee.payrollReportTetaNumber ?? record.employee.tetaNumber,
+      )!;
+      record.draft.employment.fullMonthScheduleNominalHours = schedule;
+      record.draft.totals.nominalHours = schedule;
+    });
+    const before = structuredClone(records);
+    const result = prepareSettlementExportPackage({
+      monthId: '2026-11',
+      monthNominalHours: 160,
+      records,
+      mode: 'final',
+    });
+    const check = (
+      headers: readonly string[],
+      rows: { tetaNumber: string; cells: string[] }[],
+    ) => {
+      const monthNominal = headers.indexOf('Czas nominalny');
+      const employeeNominal = headers.indexOf(
+        'Harmonogram - nominał pracownika na dany miesiąc',
+      );
+      expect(rows).toHaveLength(3);
+      for (const { tetaNumber, cells } of rows) {
+        expect(cells).toHaveLength(headers.length);
+        const { reference, schedule } = expected.get(tetaNumber)!;
+        expect(cells[monthNominal]).toBe(String(reference));
+        expect(cells[employeeNominal]).toBe(String(schedule));
+      }
+    };
+    check(TOYOTA_EXPORT_HEADERS, result.toyota.rows);
+    expect(result.soz.polishRows.map((row) => row.tetaNumber)).toEqual([
+      'WT-07832651',
+    ]);
+    check(SOZ_CSV_HEADERS, [
+      ...result.soz.polishRows,
+      ...result.soz.foreignRows,
+    ]);
+    const workbook = XLSX.read(result.toyota.workbook, { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json<(string | number)[]>(
+      workbook.Sheets['Nominały']!,
+      { header: 1 },
+    );
+    expect(rows).toHaveLength(4);
+    for (const row of rows.slice(1)) {
+      const { reference, schedule } = expected.get(String(row[1]))!;
+      expect(row.slice(2, 5)).toEqual([reference, schedule, 160]);
+    }
+    expect(records).toEqual(before);
+  });
+
   it.each([{ pesel: '87010409887' }, { passport: 'TEST12345' }])(
     'exports Yellow 124 monthly reference without changing individual nominal or payroll (%j)',
     (identity) => {

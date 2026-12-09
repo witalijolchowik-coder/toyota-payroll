@@ -86,6 +86,11 @@ the remaining payable overtime is shown in `Godziny 50` and `Godziny 100`.
 Night allowance is counted independently from actual night work; the
 allocation does not add ordinary hours for NI or compensatory time off.
 
+For November 2026 only, the approved SOZ control reference for Bartłomiej
+Zborowski and Illia Troian is 160 h in `Czas nominalny`. Their
+`Harmonogram - nominał pracownika` remains calculated from the applicable
+calendar (92 h and 152 h in the verified November schedules, respectively).
+
 When overtime is used to cover `niedoczas` / `czas prywatny`, the system must
 generate an accompanying note. The coordinator must not be expected to write it
 manually.

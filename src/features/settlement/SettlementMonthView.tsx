@@ -309,6 +309,8 @@ export function SettlementMonthView({ monthId }: SettlementMonthViewProps) {
         monthId,
         scheduledHours:
           fullMonthScheduleNominalsByEmployeeId.get(employee.id) ?? null,
+        reportTetaNumber:
+          employee.payrollReportTetaNumber ?? employee.tetaNumber,
         context: monthlyScheduleReportingContext(
           plannedSchedulesByEmployeeId.get(employee.id) ?? [],
         ),
