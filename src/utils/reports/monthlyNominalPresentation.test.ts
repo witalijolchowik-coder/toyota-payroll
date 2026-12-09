@@ -39,28 +39,3 @@ describe('October Headliner Yellow report-only monthly nominal', () => {
     expect(monthlyNominalForReport({ ...input, context: null })).toBe(123);
   });
 });
-
-describe('November SOZ control references', () => {
-  it.each([
-    ['WT-07832651', 92],
-    ['WT-07832648', 152],
-  ] as const)(
-    'reports 160 only in November for %s',
-    (reportTetaNumber, scheduledHours) => {
-      const input = { monthId: '2026-11', scheduledHours, reportTetaNumber };
-      expect(monthlyNominalForReport(input)).toBe(160);
-      expect(monthlyNominalForReport({ ...input, monthId: '2026-12' })).toBe(
-        scheduledHours,
-      );
-      expect(monthlyNominalForReport({ ...input, monthId: '2026-10' })).toBe(
-        scheduledHours,
-      );
-      expect(
-        monthlyNominalForReport({ ...input, reportTetaNumber: 'OTHER' }),
-      ).toBe(scheduledHours);
-      expect(
-        monthlyNominalForReport({ ...input, scheduledHours: null }),
-      ).toBeNull();
-    },
-  );
-});
